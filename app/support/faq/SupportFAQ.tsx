@@ -1,0 +1,255 @@
+import Card from "@/components/Card";
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Search, Tag } from "lucide-react";
+
+interface FAQItem {
+  question: string;
+  answer: string;
+  category: string;
+  tags: string[];
+}
+
+interface FAQCategory {
+  name: string;
+  color: string;
+  count: number;
+}
+
+export default function SupportFAQ() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [openItems, setOpenItems] = useState<number[]>([]);
+
+  const faqData: FAQItem[] = [
+    {
+      question: "How many tokens do I need for different types of content?",
+      answer: "Token usage varies by content length and complexity. Generally: Short blog post (500 words) uses ~670 tokens, Medium article (1,000 words) uses ~1,350 tokens, Long-form content (2,000 words) uses ~2,700 tokens, Newsletter (800 words) uses ~1,080 tokens. The rule of thumb is approximately 1.35 tokens per word.",
+      category: "Tokens & Usage",
+      tags: ["tokens", "usage", "content", "pricing"]
+    },
+    {
+      question: "What's the difference between the Launch, Grow, and Dominate plans?",
+      answer: "Launch ($9.99/month) includes 10,000 tokens (~7,500 words), perfect for light use. Grow ($29.99/month) includes 50,000 tokens (~37,500 words) with advanced AI modes and priority support - our most popular plan. Dominate ($99.99/month) includes 250,000 tokens (~187,500 words) with API access, priority processing, and exclusive templates for agencies and high-volume creators.",
+      category: "Billing & Plans",
+      tags: ["plans", "pricing", "subscription", "features"]
+    },
+    {
+      question: "How do I create my first piece of content?",
+      answer: "Go to the Write page, enter your content title and target audience (e.g., 'ops leaders at B2B SaaS companies'), select your content type (blog post, newsletter, etc.), add any specific details or keywords, then click Generate. Your content will be created and automatically saved to Downloads with a secure link.",
+      category: "Getting Started",
+      tags: ["writing", "content creation", "tutorial", "beginner"]
+    },
+    {
+      question: "Can I buy additional tokens without upgrading my plan?",
+      answer: "Yes! You can purchase token packages at any time. Higher-tier plans get better token rates: Launch tier pays standard rates, Grow tier gets 20% off token purchases, and Dominate tier gets 40% off. Token packages are available in 10K, 30K, and 60K options.",
+      category: "Tokens & Usage",
+      tags: ["tokens", "purchase", "add-ons", "pricing"]
+    },
+    {
+      question: "How long are my download links valid?",
+      answer: "Download links are valid for 7 days from creation for security purposes. After that, you can generate a new download link from your Downloads page. Your content is always saved and accessible - only the direct download link expires.",
+      category: "Downloads & Files",
+      tags: ["downloads", "links", "expiration", "security"]
+    },
+    {
+      question: "What content types can AutoWriter create?",
+      answer: "AutoWriter can create blog posts, newsletters, social media content, email campaigns, product descriptions, landing page copy, and more. You can also use bundles to create multiple related pieces (like a blog post + social media posts + email) in one generation.",
+      category: "Content Types",
+      tags: ["content types", "blog", "newsletter", "social media", "bundles"]
+    },
+    {
+      question: "How do I cancel or change my subscription?",
+      answer: "You can manage your subscription from the Account page. To cancel, click 'Manage Subscription' and follow the prompts. To upgrade or downgrade, select your new plan and the change will take effect at your next billing cycle. You'll keep access to your current plan until then.",
+      category: "Billing & Plans",
+      tags: ["cancel", "subscription", "billing", "account"]
+    },
+    {
+      question: "Why is my generated content not what I expected?",
+      answer: "Content quality improves with more specific prompts. Try adding more details about your target audience, desired tone, key points to cover, or specific examples. Also ensure you've selected the right content type. If you're still not satisfied, you can regenerate with adjusted parameters.",
+      category: "Content Quality",
+      tags: ["quality", "prompts", "improvement", "tips"]
+    },
+    {
+      question: "Do my tokens expire?",
+      answer: "No, tokens never expire! Any tokens you purchase or receive with your plan stay in your account until you use them. This means you can buy tokens in advance or let unused monthly tokens accumulate.",
+      category: "Tokens & Usage",
+      tags: ["tokens", "expiration", "accumulate", "storage"]
+    },
+    {
+      question: "Can I use AutoWriter for commercial purposes?",
+      answer: "Yes! All content generated by AutoWriter can be used for commercial purposes, including client work, marketing materials, and published content. You own the rights to the content you generate. Just ensure you review and edit as needed before publishing.",
+      category: "Usage Rights",
+      tags: ["commercial", "rights", "ownership", "client work"]
+    }
+  ];
+
+  const categories: FAQCategory[] = [
+    { name: "All", color: "bg-gray-100 text-gray-800", count: faqData.length },
+    { name: "Getting Started", color: "bg-blue-100 text-blue-800", count: faqData.filter(item => item.category === "Getting Started").length },
+    { name: "Tokens & Usage", color: "bg-green-100 text-green-800", count: faqData.filter(item => item.category === "Tokens & Usage").length },
+    { name: "Billing & Plans", color: "bg-purple-100 text-purple-800", count: faqData.filter(item => item.category === "Billing & Plans").length },
+    { name: "Content Types", color: "bg-yellow-100 text-yellow-800", count: faqData.filter(item => item.category === "Content Types").length },
+    { name: "Downloads & Files", color: "bg-red-100 text-red-800", count: faqData.filter(item => item.category === "Downloads & Files").length },
+    { name: "Content Quality", color: "bg-indigo-100 text-indigo-800", count: faqData.filter(item => item.category === "Content Quality").length },
+    { name: "Usage Rights", color: "bg-pink-100 text-pink-800", count: faqData.filter(item => item.category === "Usage Rights").length }
+  ];
+
+  const filteredFAQs = faqData.filter(item => {
+    const matchesSearch = searchTerm === "" || 
+      item.question.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.answer.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
+    
+    return matchesSearch && matchesCategory;
+  });
+
+  const toggleItem = (index: number) => {
+    setOpenItems(prev => 
+      prev.includes(index) 
+        ? prev.filter(i => i !== index)
+        : [...prev, index]
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="text-center">
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">Frequently Asked Questions</h1>
+        <p className="text-lg text-gray-600">
+          Quick answers to common questions about AutoWriter
+        </p>
+      </div>
+
+      {/* Search */}
+      <Card>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+          <input
+            type="text"
+            placeholder="Search FAQs..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+        </div>
+      </Card>
+
+      {/* Categories */}
+      <Card title="Browse by Category">
+        <div className="flex flex-wrap gap-2">
+          {categories.map((category) => (
+            <button
+              key={category.name}
+              onClick={() => setSelectedCategory(category.name)}
+              className={`px-3 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
+                selectedCategory === category.name
+                  ? category.color + " ring-2 ring-offset-2 ring-blue-500"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+            >
+              {category.name} ({category.count})
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      {/* FAQ Items */}
+      <div className="space-y-4">
+        {filteredFAQs.length === 0 ? (
+          <Card>
+            <div className="text-center py-8">
+              <p className="text-gray-600">No FAQs found matching your search.</p>
+              <button
+                onClick={() => {
+                  setSearchTerm("");
+                  setSelectedCategory("All");
+                }}
+                className="mt-2 text-blue-600 hover:text-blue-700 font-medium"
+              >
+                Clear filters
+              </button>
+            </div>
+          </Card>
+        ) : (
+          filteredFAQs.map((item, index) => {
+            const isOpen = openItems.includes(index);
+            return (
+              <Card key={index} className="transition-all duration-200 hover:shadow-md">
+                <button
+                  onClick={() => toggleItem(index)}
+                  className="w-full text-left"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                        {item.question}
+                      </h3>
+                      <div className="flex items-center space-x-2">
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                          categories.find(cat => cat.name === item.category)?.color || "bg-gray-100 text-gray-800"
+                        }`}>
+                          {item.category}
+                        </span>
+                        <div className="flex items-center space-x-1">
+                          <Tag className="h-3 w-3 text-gray-400" />
+                          {item.tags.slice(0, 3).map((tag, tagIndex) => (
+                            <span key={tagIndex} className="text-xs text-gray-500">
+                              {tag}{tagIndex < Math.min(item.tags.length, 3) - 1 ? "," : ""}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="ml-4">
+                      {isOpen ? (
+                        <ChevronUp className="h-5 w-5 text-gray-400" />
+                      ) : (
+                        <ChevronDown className="h-5 w-5 text-gray-400" />
+                      )}
+                    </div>
+                  </div>
+                </button>
+                
+                {isOpen && (
+                  <div className="mt-4 pt-4 border-t border-gray-200">
+                    <p className="text-gray-700 leading-relaxed">
+                      {item.answer}
+                    </p>
+                  </div>
+                )}
+              </Card>
+            );
+          })
+        )}
+      </div>
+
+      {/* Still Need Help */}
+      <Card className="bg-blue-50 border-blue-200">
+        <div className="text-center">
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">Still need help?</h3>
+          <p className="text-gray-600 mb-4">
+            Can't find the answer you're looking for? Our support team is ready to help.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <a
+              href="/support/contact"
+              className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium"
+            >
+              Contact Support
+            </a>
+            <a
+              href="/support/guide"
+              className="bg-white text-blue-600 border border-blue-600 px-6 py-2 rounded-lg hover:bg-blue-50 transition-colors duration-200 font-medium"
+            >
+              View User Guide
+            </a>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+

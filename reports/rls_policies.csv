@@ -1,0 +1,125 @@
+schemaname,tablename,policyname,permissive,roles,cmd,qual,with_check
+public,accounts,Service role full access to accounts,PERMISSIVE,{public},ALL,(auth.role() = 'service_role'::text),
+public,analytics,Admins can view all analytics,PERMISSIVE,{public},ALL,"(EXISTS ( SELECT 1
+   FROM auth.users
+  WHERE ((users.id = auth.uid()) AND ((users.email)::text = 'anlouis4@gmail.com'::text))))",
+public,analytics,Users can insert their own analytics,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,analytics,Users can update their own analytics,PERMISSIVE,{public},UPDATE,(auth.uid() = user_id),
+public,analytics,Users can view their own analytics,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,api_keys,Users can create own API keys,PERMISSIVE,{public},INSERT,,"((auth.uid() = user_id) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))"
+public,api_keys,Users can delete own API keys,PERMISSIVE,{public},DELETE,"((auth.uid() = user_id) OR (auth.uid() = created_by) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,api_keys,Users can update own API keys,PERMISSIVE,{public},UPDATE,"((auth.uid() = user_id) OR (auth.uid() = created_by) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,api_keys,Users can view own API keys,PERMISSIVE,{public},SELECT,"((auth.uid() = user_id) OR (auth.uid() = created_by) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,audit_logs,Admins can delete audit logs,PERMISSIVE,{public},DELETE,"((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text)",
+public,audit_logs,Admins can update audit logs,PERMISSIVE,{public},UPDATE,"((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text)",
+public,audit_logs,System can insert audit logs,PERMISSIVE,{public},INSERT,,"((auth.role() = 'service_role'::text) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))"
+public,audit_logs,Users can view own audit logs,PERMISSIVE,{public},SELECT,"((auth.uid() = user_id) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,autowriter_usage,Users can insert own usage,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,autowriter_usage,Users can update own usage,PERMISSIVE,{public},UPDATE,(auth.uid() = user_id),
+public,autowriter_usage,Users can view own usage,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,billing_periods,Users can delete own billing,PERMISSIVE,{public},DELETE,(auth.uid() = user_id),
+public,billing_periods,Users can insert own billing,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,billing_periods,Users can update own billing,PERMISSIVE,{public},UPDATE,(auth.uid() = user_id),
+public,billing_periods,Users can view own billing,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,content_downloads,Users can create own downloads,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,content_downloads,Users can view own downloads,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,content_drafts,Users can create own drafts,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,content_drafts,Users can delete own drafts,PERMISSIVE,{public},DELETE,(auth.uid() = user_id),
+public,content_drafts,Users can update own drafts,PERMISSIVE,{public},UPDATE,(auth.uid() = user_id),
+public,content_drafts,Users can view own drafts,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,content_history,Users can delete own content,PERMISSIVE,{public},DELETE,(auth.uid() = user_id),
+public,content_history,Users can insert own content,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,content_history,Users can update own content,PERMISSIVE,{public},UPDATE,(auth.uid() = user_id),
+public,content_history,Users can view own content,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,content_sections,Users can create own content sections,PERMISSIVE,{public},INSERT,,"(EXISTS ( SELECT 1
+   FROM content_drafts
+  WHERE ((content_drafts.id = content_sections.draft_id) AND (content_drafts.user_id = auth.uid()))))"
+public,content_sections,Users can delete own content sections,PERMISSIVE,{public},DELETE,"(EXISTS ( SELECT 1
+   FROM content_drafts
+  WHERE ((content_drafts.id = content_sections.draft_id) AND (content_drafts.user_id = auth.uid()))))",
+public,content_sections,Users can update own content sections,PERMISSIVE,{public},UPDATE,"(EXISTS ( SELECT 1
+   FROM content_drafts
+  WHERE ((content_drafts.id = content_sections.draft_id) AND (content_drafts.user_id = auth.uid()))))",
+public,content_sections,Users can view own content sections,PERMISSIVE,{public},SELECT,"(EXISTS ( SELECT 1
+   FROM content_drafts
+  WHERE ((content_drafts.id = content_sections.draft_id) AND (content_drafts.user_id = auth.uid()))))",
+public,drafts,Users can delete own drafts,PERMISSIVE,{public},DELETE,(auth.uid() = user_id),
+public,drafts,Users can insert own drafts,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,drafts,Users can update own drafts,PERMISSIVE,{public},UPDATE,(auth.uid() = user_id),
+public,drafts,Users can view own drafts,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,email_reminders,Users can view own email reminders,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,integration_logs,System can create logs for users,PERMISSIVE,{public},INSERT,,true
+public,integration_logs,Users can view their own integration logs,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,integrations,Admins can view all integrations,PERMISSIVE,{public},ALL,"(EXISTS ( SELECT 1
+   FROM auth.users
+  WHERE ((users.id = auth.uid()) AND ((users.email)::text = 'anlouis4@gmail.com'::text))))",
+public,integrations,Users can delete their own integrations,PERMISSIVE,{public},DELETE,(auth.uid() = user_id),
+public,integrations,Users can insert their own integrations,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,integrations,Users can update their own integrations,PERMISSIVE,{public},UPDATE,(auth.uid() = user_id),
+public,integrations,Users can view their own integrations,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,notification_preferences,Users can manage their own notification preferences,PERMISSIVE,{public},ALL,(auth.uid() = user_id),
+public,notifications,Admins can view all notifications,PERMISSIVE,{public},ALL,"(EXISTS ( SELECT 1
+   FROM auth.users
+  WHERE ((users.id = auth.uid()) AND ((users.email)::text = 'anlouis4@gmail.com'::text))))",
+public,notifications,System can create notifications for users,PERMISSIVE,{public},INSERT,,true
+public,notifications,Users can insert their own notifications,PERMISSIVE,{public},INSERT,,(auth.uid() = user_id)
+public,notifications,Users can update their own notifications,PERMISSIVE,{public},UPDATE,(auth.uid() = user_id),
+public,notifications,Users can view their own notifications,PERMISSIVE,{public},SELECT,(auth.uid() = user_id),
+public,reports,Users can create reports,PERMISSIVE,{public},INSERT,,"((auth.uid() = user_id) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))"
+public,reports,Users can delete own reports,PERMISSIVE,{public},DELETE,"((auth.uid() = user_id) OR (auth.uid() = created_by) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,reports,Users can update own reports,PERMISSIVE,{public},UPDATE,"((auth.uid() = user_id) OR (auth.uid() = created_by) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,reports,Users can view own reports,PERMISSIVE,{public},SELECT,"((auth.uid() = user_id) OR (auth.uid() = created_by) OR (auth.uid() = ANY (shared_with)) OR (is_public = true) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,sessions,Service role full access to sessions,PERMISSIVE,{public},ALL,(auth.role() = 'service_role'::text),
+public,system_config,Admin configs require admin role,PERMISSIVE,{public},ALL,"((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text)",
+public,system_config,Public configs viewable by all,PERMISSIVE,{public},SELECT,"(((access_level)::text = 'public'::text) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,system_config,User configs require authentication,PERMISSIVE,{public},SELECT,"((((access_level)::text = 'user'::text) AND (auth.uid() IS NOT NULL)) OR ((( SELECT users.email
+   FROM auth.users
+  WHERE (users.id = auth.uid())))::text = 'anlouis4@gmail.com'::text))",
+public,templates_categories,Admins can manage all templates,PERMISSIVE,{public},ALL,"(EXISTS ( SELECT 1
+   FROM auth.users
+  WHERE ((users.id = auth.uid()) AND ((users.email)::text IN ( SELECT unnest(string_to_array(current_setting('app.admin_emails'::text, true), ','::text)) AS unnest)))))",
+public,templates_categories,Users can create their own templates,PERMISSIVE,{public},INSERT,,(created_by = auth.uid())
+public,templates_categories,Users can update their own templates,PERMISSIVE,{public},UPDATE,(created_by = auth.uid()),
+public,templates_categories,Users can view premium templates if they have access,PERMISSIVE,{public},SELECT,"((access_level = 'premium'::text) AND (EXISTS ( SELECT 1
+   FROM (auth.users u
+     JOIN autowriter_usage au ON ((u.id = au.user_id)))
+  WHERE ((u.id = auth.uid()) AND (au.plan_name = COALESCE(templates_categories.plan_requirement, 'Launch'::text))))))",
+public,templates_categories,Users can view public templates,PERMISSIVE,{public},SELECT,(access_level = 'public'::text),
+public,templates_categories,Users can view their own templates,PERMISSIVE,{public},SELECT,(created_by = auth.uid()),
+public,token_usage,token_usage_policy,PERMISSIVE,{public},ALL,true,
+public,user_profiles,Users can insert own profile,PERMISSIVE,{public},INSERT,,(auth.uid() = id)
+public,user_profiles,Users can update own profile,PERMISSIVE,{public},UPDATE,(auth.uid() = id),
+public,user_profiles,Users can view own profile,PERMISSIVE,{public},SELECT,(auth.uid() = id),
+public,user_tokens,user_tokens_policy,PERMISSIVE,{public},ALL,true,
+public,users,Users can insert own profile,PERMISSIVE,{public},INSERT,,(auth.email() = email)
+public,users,Users can update own profile,PERMISSIVE,{public},UPDATE,(auth.email() = email),
+public,users,Users can view own profile,PERMISSIVE,{public},SELECT,(auth.email() = email),
+public,verification_tokens,Service role full access to verification_tokens,PERMISSIVE,{public},ALL,(auth.role() = 'service_role'::text),

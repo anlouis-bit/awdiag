@@ -1,0 +1,1081 @@
+"use client";
+
+import React, { useMemo, useState, useEffect, useCallback } from "react";
+import Card from "@/components/Card";
+import Editor from "@/components/Editor";
+import { 
+  PenTool, 
+  Target, 
+  Users, 
+  Zap, 
+  FileText, 
+  Settings, 
+  Sparkles, 
+  Clock, 
+  BarChart3,
+  Code,
+  ChevronDown,
+  Info,
+  Lightbulb,
+  CheckCircle,
+  ArrowRight,
+  Copy,
+  Edit3,
+  Download,
+  Eye,
+  EyeOff,
+  Save,
+  Database,
+  AlertCircle,
+  Shield,
+  Loader2,
+  Maximize2,
+  Minimize2
+} from "lucide-react";
+
+const LENGTH = {
+  short: { label: "Short (400–600 words)", maxTokens: 900, description: "Quick reads, social posts" },
+  standard: { label: "Standard (800–1,000 words)", maxTokens: 1500, description: "Blog posts, articles" },
+  long: { label: "Long (1,200–1,500 words)", maxTokens: 2100, description: "In-depth guides" },
+  max: { label: "Max (1,800–2,200 words)", maxTokens: 2800, description: "Comprehensive content" },
+  blog: { label: "Blog Post (1,800–2,200 words)", maxTokens: 2700, description: "Comprehensive blog posts" },
+  newsletter: { label: "Newsletter (1,300–1,700 words)", maxTokens: 2000, description: "Email newsletters" },
+};
+
+const READING = [
+  { value: "7th grade", label: "7th Grade", description: "Simple, accessible language" },
+  { value: "10th grade", label: "10th Grade", description: "Clear, conversational tone" },
+  { value: "professional", label: "Professional", description: "Business-appropriate language" }
+];
+
+const TARGETS = [
+  { key: "newsletter", label: "Newsletter", icon: Target, description: "Email-ready content with subject lines" },
+  { key: "blog", label: "Blog Post", icon: FileText, description: "SEO-optimized articles and posts" },
+];
+
+const TONES = [
+  "Friendly", "Professional", "Persuasive", "Authoritative", "Conversational", 
+  "Inspiring", "Educational", "Casual", "Formal", "Enthusiastic"
+];
+
+// Use hardcoded user ID to avoid authentication issues
+const CURRENT_USER_ID = "550e8400-e29b-41d4-a716-446655440000";
+
+// FIXED: Include required fields (topic, audience, goal) in save payload
+const saveContentToDatabase = async (contentData: any, parsedContent: any, userId: string) => {
+  try {
+    console.log('💾 Saving content to database with required fields...');
+
+    // FIXED: Include the required fields that the API expects
+    const savePayload = {
+      userId,
+      title: parsedContent.title || "Generated Content",
+      contentType: contentData.mode || "newsletter",
+      topic: contentData.topic, // REQUIRED FIELD
+      audience: contentData.audience, // REQUIRED FIELD  
+      goal: contentData.goal, // REQUIRED FIELD
+      mainContent: parsedContent.mainContent || "",
+      // Include optional fields conditionally
+      ...(contentData.authorName && { author_name: contentData.authorName }),
+      ...(contentData.promotionalLink && { promotional_link: contentData.promotionalLink }),
+      // Structured sections
+      sections: {
+        tldr: parsedContent.tldr || "",
+        tweets: Array.isArray(parsedContent.tweets) ? parsedContent.tweets.join('\n\n') : '',
+        reels: Array.isArray(parsedContent.reels) ? parsedContent.reels.join('\n\n') : '',
+        stories: Array.isArray(parsedContent.stories) ? parsedContent.stories.join('\n\n') : '',
+        reddit: Array.isArray(parsedContent.reddit) ? parsedContent.reddit.join('\n\n') : '',
+        emailBlasts: Array.isArray(parsedContent.emailBlasts) ? parsedContent.emailBlasts.join('\n\n') : '',
+        blogComments: Array.isArray(parsedContent.blogComments) ? parsedContent.blogComments.join('\n\n') : '',
+        seo: parsedContent.seo || "",
+        beehiiv: parsedContent.beehiiv || ""
+      }
+    };
+
+    console.log('📤 Save payload with required fields:', savePayload);
+
+    const response = await fetch('/api/content/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(savePayload)
+    });
+
+    const result = await response.json();
+    console.log('📥 Save response:', result);
+
+    if (!result.success) {
+      throw new Error(result.error || 'Failed to save content');
+    }
+    
+    return result.draftId;
+  } catch (error) {
+    console.error('❌ Error saving content:', error);
+    throw error;
+  }
+};
+
+const updateContentInDatabase = async (draftId: string, parsedContent: any, contentData: any, userId: string) => {
+  try {
+    console.log('🔄 Updating content in database...');
+
+    // FIXED: Include required fields in update payload too
+    const updatePayload = {
+      userId,
+      draftId,
+      topic: contentData.topic, // REQUIRED FIELD
+      audience: contentData.audience, // REQUIRED FIELD
+      goal: contentData.goal, // REQUIRED FIELD
+      mainContent: parsedContent.mainContent || "",
+      // Include optional fields conditionally
+      ...(contentData.authorName && { author_name: contentData.authorName }),
+      ...(contentData.promotionalLink && { promotional_link: contentData.promotionalLink }),
+      sections: {
+        tldr: parsedContent.tldr || "",
+        tweets: Array.isArray(parsedContent.tweets) ? parsedContent.tweets.join('\n\n') : '',
+        reels: Array.isArray(parsedContent.reels) ? parsedContent.reels.join('\n\n') : '',
+        stories: Array.isArray(parsedContent.stories) ? parsedContent.stories.join('\n\n') : '',
+        reddit: Array.isArray(parsedContent.reddit) ? parsedContent.reddit.join('\n\n') : '',
+        emailBlasts: Array.isArray(parsedContent.emailBlasts) ? parsedContent.emailBlasts.join('\n\n') : '',
+        blogComments: Array.isArray(parsedContent.blogComments) ? parsedContent.blogComments.join('\n\n') : '',
+        seo: parsedContent.seo || "",
+        beehiiv: parsedContent.beehiiv || ""
+      }
+    };
+
+    console.log('📤 Update payload:', updatePayload);
+
+    const response = await fetch('/api/content/update', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updatePayload)
+    });
+
+    const result = await response.json();
+    console.log('📥 Update response:', result);
+
+    if (!result.success) {
+      throw new Error(result.error || 'Failed to update content');
+    }
+    
+    return result;
+  } catch (error) {
+    console.error('❌ Error updating content:', error);
+    throw error;
+  }
+};
+
+// Fixed content parser with better section detection
+const parseGeneratedContent = (rawContent: string) => {
+  if (!rawContent) return null;
+
+  // Smart punctuation replacement for em/en dashes
+  const replacePunctuation = (text: string) => {
+    return text
+      // Em dashes (—) - context-aware replacement
+      .replace(/(\w)\s*—\s*(\w)/g, (match, before, after) => {
+        // If it connects two complete thoughts, use semicolon
+        if (before.match(/[.!?]$/) || after.match(/^[A-Z]/)) {
+          return `${before}; ${after}`;
+        }
+        // Otherwise use comma
+        return `${before}, ${after}`;
+      })
+      // Em dashes at end of sentences
+      .replace(/—\s*$/gm, '.')
+      // En dashes (–) - typically ranges or compounds
+      .replace(/(\d+)\s*–\s*(\d+)/g, '$1 to $2')
+      .replace(/(\w+)\s*–\s*(\w+)/g, '$1-$2')
+      // Clean up any remaining dashes
+      .replace(/[—–]/g, ',');
+  };
+
+  const cleanContent = replacePunctuation(rawContent);
+
+  // Extract main content (remove MARKDOWN_BODY wrapper if present)
+  let mainContent = cleanContent;
+  const markdownBodyMatch = cleanContent.match(/\*\*MARKDOWN_BODY\*\*([\s\S]*?)(?=\n\s*\*\*(?:TL;DR|TWITTER|X POSTS|INSTAGRAM|REDDIT|EMAIL|BLOG|SEO|BEEHIIV)|\n\s*---|\n\s*$)/i);
+  if (markdownBodyMatch) {
+    mainContent = markdownBodyMatch[1].trim();
+  } else {
+    // Try to extract everything before the first section marker
+    const beforeSections = cleanContent.match(/([\s\S]*?)(?=\n\s*\*\*(?:TL;DR|TWITTER|X POSTS|INSTAGRAM|REDDIT|EMAIL|BLOG|SEO|BEEHIIV)|\n\s*---)/i);
+    if (beforeSections) {
+      mainContent = beforeSections[1].trim();
+    }
+  }
+
+  // Extract title from main content
+  const titleMatch = mainContent.match(/^#\s+(.+)$/m);
+  const title = titleMatch ? titleMatch[1] : "Generated Content";
+
+  // Parse sections with better regex patterns
+  const sections = {
+    mainContent,
+    title,
+    tldr: extractTLDRSection(cleanContent),
+    tweets: extractTwitterSection(cleanContent),
+    reels: extractInstagramReelsSection(cleanContent),
+    stories: extractInstagramStoriesSection(cleanContent),
+    reddit: extractRedditSection(cleanContent),
+    emailBlasts: extractEmailBlastsSection(cleanContent),
+    blogComments: extractBlogCommentsSection(cleanContent),
+    seo: extractSEOSection(cleanContent),
+    beehiiv: extractBeehiivSection(cleanContent)
+  };
+
+  return sections;
+};
+
+// Improved section extraction functions
+const extractTLDRSection = (content: string) => {
+  const match = content.match(/\*\*TL;DR[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:TWITTER|X POSTS|INSTAGRAM|REDDIT|EMAIL|BLOG|SEO|BEEHIIV)|\n\s*---|\n\s*$)/i);
+  if (!match) return null;
+  
+  const tldrContent = match[1].trim();
+  // Clean up any stray section markers
+  return tldrContent.replace(/\*\*[A-Z\s]+\*\*/g, '').trim();
+};
+
+const extractTwitterSection = (content: string) => {
+  const match = content.match(/\*\*(?:TWITTER POSTS?|X POSTS?)[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:INSTAGRAM|REDDIT|EMAIL|BLOG|SEO|BEEHIIV|TL;DR)|\n\s*---|\n\s*$)/i);
+  if (!match) return [];
+  
+  const sectionContent = match[1].trim();
+  // Split by Tweet markers
+  const tweets = sectionContent
+    .split(/(?:^|\n)\s*Tweet\s+\d+[:\s]*/gm)
+    .map(tweet => tweet.trim())
+    .filter(tweet => tweet.length > 0 && !tweet.match(/^\*\*[A-Z\s]+\*\*/));
+  
+  return tweets;
+};
+
+const extractInstagramReelsSection = (content: string) => {
+  const match = content.match(/\*\*INSTAGRAM REELS?[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:TWITTER|X POSTS|REDDIT|EMAIL|BLOG|SEO|BEEHIIV|TL;DR)|\n\s*---|\n\s*$)/i);
+  if (!match) return [];
+  
+  const sectionContent = match[1].trim();
+  const reels = sectionContent
+    .split(/(?:^|\n)\s*Reel\s+\d+[:\s]*/gm)
+    .map(reel => reel.trim())
+    .filter(reel => reel.length > 0 && !reel.match(/^\*\*[A-Z\s]+\*\*/));
+  
+  return reels;
+};
+
+const extractInstagramStoriesSection = (content: string) => {
+  const match = content.match(/\*\*(?:INSTAGRAM STORIES|IG STORIES)[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:TWITTER|X POSTS|REDDIT|EMAIL|BLOG|SEO|BEEHIIV|TL;DR)|\n\s*---|\n\s*$)/i);
+  if (!match) return [];
+  
+  const sectionContent = match[1].trim();
+  const stories = sectionContent
+    .split(/(?:^|\n)\s*Story\s+\d+[:\s]*/gm)
+    .map(story => story.trim())
+    .filter(story => story.length > 0 && !story.match(/^\*\*[A-Z\s]+\*\*/));
+  
+  return stories;
+};
+
+const extractRedditSection = (content: string) => {
+  const match = content.match(/\*\*REDDIT POSTS?[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:TWITTER|X POSTS|INSTAGRAM|EMAIL|BLOG|SEO|BEEHIIV|TL;DR)|\n\s*---|\n\s*$)/i);
+  if (!match) return [];
+  
+  const sectionContent = match[1].trim();
+  const posts = sectionContent
+    .split(/(?:^|\n)\s*Reddit Post\s+\d+[:\s]*/gm)
+    .map(post => post.trim())
+    .filter(post => post.length > 0 && !post.match(/^\*\*[A-Z\s]+\*\*/));
+  
+  return posts;
+};
+
+const extractEmailBlastsSection = (content: string) => {
+  const match = content.match(/\*\*EMAIL BLASTS?[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:TWITTER|X POSTS|INSTAGRAM|REDDIT|BLOG|SEO|BEEHIIV|TL;DR)|\n\s*---|\n\s*$)/i);
+  if (!match) return [];
+  
+  const sectionContent = match[1].trim();
+  const emails = sectionContent
+    .split(/(?:^|\n)\s*Email\s+\d+[:\s]*/gm)
+    .map(email => email.trim())
+    .filter(email => email.length > 0 && !email.match(/^\*\*[A-Z\s]+\*\*/));
+  
+  return emails;
+};
+
+const extractBlogCommentsSection = (content: string) => {
+  const match = content.match(/\*\*BLOG COMMENTS?[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:TWITTER|X POSTS|INSTAGRAM|REDDIT|EMAIL|SEO|BEEHIIV|TL;DR)|\n\s*---|\n\s*$)/i);
+  if (!match) return [];
+  
+  const sectionContent = match[1].trim();
+  const comments = sectionContent
+    .split(/(?:^|\n)\s*Comment\s+\d+[:\s]*/gm)
+    .map(comment => comment.trim())
+    .filter(comment => comment.length > 0 && !comment.match(/^\*\*[A-Z\s]+\*\*/));
+  
+  return comments;
+};
+
+const extractSEOSection = (content: string) => {
+  const match = content.match(/\*\*SEO[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:TWITTER|X POSTS|INSTAGRAM|REDDIT|EMAIL|BLOG|BEEHIIV|TL;DR)|\n\s*---|\n\s*$)/i);
+  if (!match) return null;
+  
+  const seoContent = match[1].trim();
+  // Clean up any stray section markers
+  return seoContent.replace(/\*\*[A-Z\s]+\*\*/g, '').trim();
+};
+
+const extractBeehiivSection = (content: string) => {
+  const match = content.match(/\*\*(?:BEEHIIV|NEWSLETTER EMAIL)[:\s]*\*\*\s*([\s\S]*?)(?=\n\s*\*\*(?:TWITTER|X POSTS|INSTAGRAM|REDDIT|EMAIL|BLOG|SEO|TL;DR)|\n\s*---|\n\s*$)/i);
+  if (!match) return null;
+  
+  const beehiivContent = match[1].trim();
+  // Clean up any stray section markers
+  return beehiivContent.replace(/\*\*[A-Z\s]+\*\*/g, '').trim();
+};
+
+// Content display component with FIXED edit functionality
+const ContentDisplay = ({ content, onEdit, onSave, currentDraftId, isSaving, onOpenEditor}: { 
+  content: any; 
+  onEdit: (section: string, newContent: string) => void;
+  onSave: () => void;
+  currentDraftId: string | null;
+  isSaving: boolean;
+  onOpenEditor: (sectionKey: string, content: string, title?: string) => void;
+}) => {
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['main']));
+
+  const toggleSection = (section: string) => {
+    const newExpanded = new Set(expandedSections);
+    if (newExpanded.has(section)) {
+      newExpanded.delete(section);
+    } else {
+      newExpanded.add(section);
+    }
+    setExpandedSections(newExpanded);
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+  };
+
+  const formatBlogContent = (content: string) => {
+    if (!content) return null;
+    
+    const lines = content.split('\n');
+    return lines.map((line, index) => {
+      line = line.trim();
+      if (!line) return <br key={index} />;
+      
+      // Headers
+      if (line.startsWith('### ')) {
+        return <h3 key={index} className="text-lg font-semibold text-gray-800 mt-6 mb-3">{line.substring(4)}</h3>;
+      }
+      if (line.startsWith('## ')) {
+        return <h2 key={index} className="text-xl font-bold text-gray-900 mt-8 mb-4">{line.substring(3)}</h2>;
+      }
+      if (line.startsWith('# ')) {
+        return <h1 key={index} className="text-2xl font-bold text-gray-900 mt-8 mb-6">{line.substring(2)}</h1>;
+      }
+      
+      // Lists
+      if (line.startsWith('- ') || line.startsWith('* ')) {
+        return <li key={index} className="ml-4 mb-2 text-gray-700">{line.substring(2)}</li>;
+      }
+      if (line.match(/^\d+\.\s/)) {
+        return <li key={index} className="ml-4 mb-2 text-gray-700 list-decimal">{line.replace(/^\d+\.\s/, '')}</li>;
+      }
+      
+      // Regular paragraphs
+      return <p key={index} className="mb-4 text-gray-700 leading-relaxed">{line}</p>;
+    });
+  };
+
+  const renderSection = (title: string, content: any, sectionKey: string, icon?: string) => {
+    if (!content || (Array.isArray(content) && content.length === 0)) return null;
+
+    const isExpanded = expandedSections.has(sectionKey);
+    
+    let displayContent = content;
+    let count = '';
+    
+    if (Array.isArray(content)) {
+      count = ` (${content.length})`;
+      displayContent = content.join('\n\n');
+    }
+
+    return (
+      <div key={sectionKey} className="border border-gray-200 rounded-lg mb-4">
+        <div 
+          className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50"
+          onClick={() => toggleSection(sectionKey)}
+        >
+          <div className="flex items-center space-x-2">
+            {icon && <span className="text-lg">{icon}</span>}
+            <h3 className="font-semibold text-gray-900">{title}{count}</h3>
+          </div>
+          <div className="flex items-center space-x-2">
+            {/* FIXED: Added proper onClick handler for edit button */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                console.log('🖊️ Edit button clicked for section:', sectionKey);
+                onOpenEditor(sectionKey, displayContent, `Edit ${title}`);
+              }}
+              className="p-1 hover:bg-gray-200 rounded"
+              title="Edit content"
+            >
+              <Edit3 className="w-4 h-4 text-gray-600" />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                copyToClipboard(displayContent);
+              }}
+              className="p-1 hover:bg-gray-200 rounded"
+              title="Copy to clipboard"
+            >
+              <Copy className="w-4 h-4 text-gray-600" />
+            </button>
+            <ChevronDown className={`w-4 h-4 text-gray-600 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+          </div>
+        </div>
+        
+        {isExpanded && (
+          <div className="px-4 pb-4 border-t border-gray-100">
+            <div className="mt-3 prose prose-sm max-w-none">
+              {sectionKey === 'main' ? formatBlogContent(displayContent) : (
+                <div className="whitespace-pre-wrap text-gray-700">{displayContent}</div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Save button */}
+      <div className="flex justify-end">
+        <button
+          onClick={onSave}
+          disabled={isSaving}
+          className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+        >
+          {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+          <span>{isSaving ? 'Saving...' : currentDraftId ? 'Update Draft' : 'Save as Draft'}</span>
+        </button>
+      </div>
+
+      {/* Content sections */}
+      {renderSection("Main Content", content.mainContent, "main", "📝")}
+      {renderSection("TL;DR", content.tldr, "tldr", "⚡")}
+      {renderSection("Twitter/X Posts", content.tweets, "tweets", "🐦")}
+      {renderSection("Instagram Reels", content.reels, "reels", "📸")}
+      {renderSection("Instagram Stories", content.stories, "stories", "📱")}
+      {renderSection("Reddit Posts", content.reddit, "reddit", "🤖")}
+      {renderSection("Email Blasts", content.emailBlasts, "emailBlasts", "📧")}
+      {renderSection("Blog Comments", content.blogComments, "blogComments", "💬")}
+      {renderSection("SEO Data", content.seo, "seo", "🔍")}
+      {renderSection("Beehiiv Email", content.beehiiv, "beehiiv", "🐝")}
+    </div>
+  );
+};
+
+export default function AutoWriterPage() {
+  const [mode, setMode] = useState<"blog" | "newsletter">("newsletter");
+  const [titleMode, setTitleMode] = useState<"ai" | "user">("ai");
+  const [length, setLength] = useState("newsletter");
+  const [topic, setTopic] = useState("");
+  const [title, setTitle] = useState("");
+  const [audience, setAudience] = useState("");
+  const [goal, setGoal] = useState("");
+  const [tone, setTone] = useState("friendly");
+  const [readingLevel, setReadingLevel] = useState("professional");
+  const [format, setFormat] = useState({
+    headings: true,
+    bullets: true,
+    tldr: true,
+    faq: false,
+    summaryBox: false
+  });
+  const [sources, setSources] = useState("");
+  const [brand, setBrand] = useState("");
+  const [avoid, setAvoid] = useState("");
+  const [notes, setNotes] = useState("");
+  const [tags, setTags] = useState("");
+  const [previewText, setPreviewText] = useState("");
+  const [authorName, setAuthorName] = useState("");
+  const [promotionalLink, setPromotionalLink] = useState("");
+  const [upsell, setUpsell] = useState({
+    reelsShorts: 0,
+    tweets: 0,
+    igStories: 0,
+    redditPosts: 0,
+    emailBlasts: 0,
+    blogComments: 0,
+  });
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generatedContent, setGeneratedContent] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [currentDraftId, setCurrentDraftId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // FIXED: Modal editor state with fullscreen option
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [editorTitle, setEditorTitle] = useState("Edit Content");
+  const [editorContent, setEditorContent] = useState("");
+  const [editorSectionKey, setEditorSectionKey] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // FIXED: Open the editor for a given section
+  const openEditor = (sectionKey: string, content: string, title?: string) => {
+    console.log('🚀 Opening editor for section:', sectionKey, 'with title:', title);
+    setEditorSectionKey(sectionKey);
+    setEditorTitle(title || "Edit Content");
+    setEditorContent(content || "");
+    setIsEditorOpen(true);
+    setIsFullscreen(false); // Start in normal mode
+  };
+
+  // FIXED: Save from the modal back to state (and optionally DB)
+  const saveFromEditor = async (newContent: string) => {
+    if (!generatedContent || !editorSectionKey) return;
+
+    console.log('💾 Saving from editor for section:', editorSectionKey);
+
+    // Update local UI state first
+    setGeneratedContent({
+      ...generatedContent,
+      [editorSectionKey]: newContent
+    });
+
+    // Close the editor
+    setIsEditorOpen(false);
+
+    // If you want to immediately persist to DB when saving in the modal:
+    try {
+      setIsSaving(true);
+      const contentData = {
+        mode, titleMode, topic, title, audience, goal, tone, length,
+        readingLevel, format, sources, brand, avoid, notes, tags,
+        previewText, authorName, promotionalLink, upsell
+      };
+
+      if (currentDraftId) {
+        await updateContentInDatabase(currentDraftId, { ...generatedContent, [editorSectionKey]: newContent }, contentData, CURRENT_USER_ID);
+      } else {
+        const draftId = await saveContentToDatabase(contentData, { ...generatedContent, [editorSectionKey]: newContent }, CURRENT_USER_ID);
+        if (draftId) setCurrentDraftId(draftId);
+      }
+    } catch (e) {
+      console.error("Save from editor failed:", e);
+      setSaveError(e instanceof Error ? e.message : "Failed to save content");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Auto-update length when mode changes
+  useEffect(() => {
+    if (mode === "blog" && length === "newsletter") {
+      setLength("blog");
+    } else if (mode === "newsletter" && length === "blog") {
+      setLength("newsletter");
+    }
+  }, [mode, length]);
+
+  const currentLength = LENGTH[length as keyof typeof LENGTH];
+
+  const prompt = useMemo(() => {
+    const formatOptions = Object.entries(format)
+      .filter(([_, enabled]) => enabled)
+      .map(([key, _]) => {
+        switch (key) {
+          case "headings": return "Use clear headings and subheadings";
+          case "bullets": return "Include bullet points where appropriate";
+          case "tldr": return "Include a TL;DR summary";
+          case "faq": return "Add an FAQ section";
+          case "summaryBox": return "Include summary boxes";
+          default: return key;
+        }
+      })
+      .join(", ");
+
+    return `Create ${mode} content about "${topic}" for ${audience} with the goal to ${goal}. 
+    Tone: ${tone}. Reading level: ${readingLevel}. 
+    ${formatOptions ? `Format: ${formatOptions}.` : ''}
+    ${sources ? `Sources: ${sources}.` : ''}
+    ${brand ? `Brand voice: ${brand}.` : ''}
+    ${avoid ? `Avoid: ${avoid}.` : ''}
+    ${notes ? `Additional notes: ${notes}.` : ''}
+    ${titleMode === "user" && title ? `Use this title: ${title}.` : ''}
+    ${previewText ? `Preview text: ${previewText}.` : ''}
+    ${authorName ? `Author: ${authorName}.` : ''}
+    ${promotionalLink ? `Include this link: ${promotionalLink}.` : ''}`;
+  }, [mode, topic, audience, goal, tone, readingLevel, format, sources, brand, avoid, notes, titleMode, title, previewText, authorName, promotionalLink]);
+
+  const totalUpsells = Object.values(upsell).reduce((sum, val) => sum + val, 0);
+
+  const generateContent = async () => {
+    if (!topic || !audience || !goal) {
+      setError("Please fill in topic, audience, and goal");
+      return;
+    }
+
+    setIsGenerating(true);
+    setError(null);
+    setSaveError(null);
+
+    try {
+      const payload = {
+        mode,
+        titleMode,
+        topic,
+        title,
+        audience,
+        goal,
+        tone,
+        length,
+        readingLevel,
+        format,
+        sources,
+        brand,
+        avoid,
+        notes,
+        tags,
+        previewText,
+        authorName,
+        promotionalLink,
+        prompt,
+        maxTokens: currentLength.maxTokens,
+        upsell,
+      };
+
+      console.log("Sending payload to secure API:", payload);
+
+      // Call secure server-side API instead of direct webhook
+      const response = await fetch("/api/generate-content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+      console.log("Received result from secure API:", result);
+
+      if (!response.ok) {
+        throw new Error(result.error || `HTTP ${response.status}`);
+      }
+
+      if (!result.success || !result.data) {
+        throw new Error("Invalid response format");
+      }
+
+      const parsedContent = parseGeneratedContent(result.data.content);
+      if (parsedContent) {
+        setGeneratedContent(parsedContent);
+        
+        // FIXED: Auto-save to database with required fields included
+        try {
+          const draftId = await saveContentToDatabase(payload, parsedContent, CURRENT_USER_ID);
+          if (draftId) {
+            setCurrentDraftId(draftId);
+            console.log('✅ Content auto-saved to database with ID:', draftId);
+          }
+        } catch (saveError) {
+          console.warn('⚠️ Auto-save failed:', saveError);
+          setSaveError('Content generated but auto-save failed');
+        }
+      } else {
+        throw new Error("Failed to parse generated content");
+      }
+    } catch (error) {
+      console.error("💥 Generation error:", error);
+      setError(error instanceof Error ? error.message : "An error occurred");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleEditContent = (section: string, newContent: string) => {
+    if (generatedContent) {
+      setGeneratedContent({
+        ...generatedContent,
+        [section]: newContent
+      });
+    }
+  };
+
+  const handleSaveContent = async () => {
+    if (!generatedContent) return;
+
+    setIsSaving(true);
+    setSaveError(null);
+
+    try {
+      const contentData = {
+        mode, titleMode, topic, title, audience, goal, tone, length,
+        readingLevel, format, sources, brand, avoid, notes, tags,
+        previewText, authorName, promotionalLink, upsell
+      };
+
+      if (currentDraftId) {
+        // FIXED: Update existing draft with required fields
+        await updateContentInDatabase(currentDraftId, generatedContent, contentData, CURRENT_USER_ID);
+        console.log('✅ Content updated in database');
+      } else {
+        // FIXED: Save new draft with required fields
+        const draftId = await saveContentToDatabase(contentData, generatedContent, CURRENT_USER_ID);
+        if (draftId) {
+          setCurrentDraftId(draftId);
+          console.log('✅ Content saved to database with ID:', draftId);
+        }
+      }
+    } catch (error) {
+      console.error('💥 Save error:', error);
+      setSaveError(error instanceof Error ? error.message : 'Failed to save content');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-4">
+      {/* Database Status */}
+      <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg p-3">
+        <div className="flex items-center space-x-2">
+          <Shield className="w-4 h-4 text-green-600" />
+          <span className="text-sm text-green-800">
+            Content Management System Ready
+          </span>
+        </div>
+        <div className="flex items-center space-x-2">
+          <Database className="w-4 h-4 text-green-600" />
+          <span className="text-xs text-green-700">Database Status</span>
+          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+          <span className="text-xs text-green-700">Connected</span>
+        </div>
+      </div>
+
+      {/* Compact Header */}
+      <div className="text-center space-y-2">
+        <div className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-full">
+          <Sparkles className="w-4 h-4" />
+          <span className="font-semibold">AI Content Creation</span>
+        </div>
+        <h1 className="text-3xl font-bold text-gray-900">Create Amazing Content</h1>
+        <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+          Tell us what you want to write about, and our AI will create professional, 
+          engaging content tailored to your audience in minutes.
+        </p>
+      </div>
+
+      {/* Row 1: Choose Content Type + Preview */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch">
+        <div className="lg:col-span-3">
+          {/* Step 1 */}
+          <Card className="border-2 border-blue-100 bg-gradient-to-br from-blue-50 to-white h-full" bodyClassName="py-2">
+            <div className="space-y-2">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-sm">1</div>
+                <h2 className="text-xl font-semibold text-gray-900">Choose Content Type</h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {TARGETS.map((target) => {
+                  const Icon = target.icon;
+                  return (
+                    <button
+                      key={target.key}
+                      onClick={() => {
+                        setMode(target.key as any);
+                        // Automatically set appropriate length based on content type
+                        if (target.key === 'blog') {
+                          setLength('blog');
+                        } else if (target.key === 'newsletter') {
+                          setLength('newsletter');
+                        }
+                      }}
+                      className={`p-3 rounded-lg border-2 transition-all duration-200 text-left ${
+                        mode === target.key ? "border-blue-500 bg-blue-50 shadow-md" : "border-gray-200 hover:border-blue-300 hover:bg-blue-50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <Icon className={`w-5 h-5 ${mode === target.key ? "text-blue-600" : "text-gray-600"}`} />
+                        <h3 className="font-semibold text-gray-900">{target.label}</h3>
+                      </div>
+                      <p className="text-sm text-gray-600">{target.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="space-y-2">
+                <h4 className="font-medium text-gray-900">Title Generation</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <button onClick={() => setTitleMode("ai")} className={`p-2 rounded-lg border-2 transition-all duration-200 text-left ${titleMode === "ai" ? "border-green-500 bg-green-50" : "border-gray-200 hover:border-green-300"}`}>
+                    <div className="flex items-center gap-2 mb-1"><Sparkles className="w-4 h-4 text-green-600" /><span className="font-medium text-sm">AI-Generated Title</span></div>
+                    <p className="text-xs text-gray-600">Let AI create an SEO-optimized title</p>
+                  </button>
+                  <button onClick={() => setTitleMode("user")} className={`p-2 rounded-lg border-2 transition-all duration-200 text-left ${titleMode === "user" ? "border-purple-500 bg-purple-50" : "border-gray-200 hover:border-purple-300"}`}>
+                    <div className="flex items-center gap-2 mb-1"><PenTool className="w-4 h-4 text-purple-600" /><span className="font-medium text-sm">Custom Title</span></div>
+                    <p className="text-xs text-gray-600">Use your own title</p>
+                  </button>
+                </div>
+                {titleMode === "user" && (
+                  <div className="mt-2">
+                    <input className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter your compelling title here..." />
+                  </div>
+                )}
+              </div>
+            </div>
+          </Card>
+        </div>
+        <div className="lg:col-span-1 space-y-3">
+          <Card className="bg-gradient-to-br from-blue-50 to-purple-50 border-blue-200 h-full" bodyClassName="py-2">
+            <div className="space-y-2">
+              <h3 className="font-semibold text-gray-900 flex items-center gap-2"><BarChart3 className="w-4 h-4" />Content Preview</h3>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between"><span className="text-gray-600">Type:</span><span className="font-medium">{TARGETS.find(t => t.key === mode)?.label}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Length:</span><span className="font-medium">{currentLength.label.split('(')[0]}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Est. Tokens:</span><span className="font-medium">{currentLength.maxTokens.toLocaleString()}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Est. Words:</span><span className="font-medium">{Math.floor(currentLength.maxTokens * 0.75).toLocaleString()}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Reading Time:</span><span className="font-medium">{Math.ceil(currentLength.maxTokens * 0.75 / 200)} min</span></div>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Row 2: Tell Us About Your Content */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch">
+        <div className="lg:col-span-3">
+          <Card className="border-2 border-green-100 bg-gradient-to-br from-green-50 to-white h-full" bodyClassName="py-2">
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 bg-green-600 text-white rounded-full flex items-center justify-center font-bold text-sm">2</div>
+                <h2 className="text-xl font-semibold text-gray-900">Tell Us About Your Content</h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="text-sm font-medium text-gray-700 flex items-center gap-2">
+                    <Target className="w-4 h-4" />What's your topic?
+                  </label>
+                  <input className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="How often should I publish my newsletter?" />
+                  <p className="text-xs text-gray-500">Be specific about what you want to write about</p>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium text-gray-700 flex items-center gap-2">
+                    <Users className="w-4 h-4" />Who's your audience?
+                  </label>
+                  <input className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500" value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="Content creators, bloggers, solopreneurs." />
+                  <p className="text-xs text-gray-500">Be specific about their role, industry, and challenges</p>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium text-gray-700 flex items-center gap-2">
+                    <Zap className="w-4 h-4" />What should readers do after reading?
+                  </label>
+                  <input className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="Sign up for my newsletter." />
+                  <p className="text-xs text-gray-500">What's your call-to-action or main goal?</p>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+        <div className="lg:col-span-1">
+          <Card className="bg-gradient-to-br from-green-50 to-blue-50 border-green-200 h-full" bodyClassName="py-2">
+            <div className="space-y-2 text-sm text-gray-700">
+              <div className="font-semibold flex items-center gap-2"><Lightbulb className="w-4 h-4" />Pro Tips</div>
+              <p>Be specific about your audience for better targeting.</p>
+              <p>Include a clear call-to-action in your goal.</p>
+              <p>Add bundles to create a complete content campaign.</p>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Row 3: Style & Length */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch">
+        <div className="lg:col-span-3">
+          <Card className="border-2 border-purple-100 bg-gradient-to-br from-purple-50 to-white h-full" bodyClassName="py-2">
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 bg-purple-600 text-white rounded-full flex items-center justify-center font-bold text-sm">3</div>
+                <h2 className="text-xl font-semibold text-gray-900">Style & Length</h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="text-sm font-medium text-gray-700">Tone</label>
+                  <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500" value={tone} onChange={(e) => setTone(e.target.value)}>
+                    {TONES.map(t => <option key={t} value={t.toLowerCase()}>{t}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium text-gray-700">Reading Level</label>
+                  <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500" value={readingLevel} onChange={(e) => setReadingLevel(e.target.value)}>
+                    {READING.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium text-gray-700">Content Length</label>
+                  <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500" value={length} onChange={(e) => setLength(e.target.value)}>
+                    {Object.entries(LENGTH).map(([key, config]) => (
+                      <option key={key} value={key}>{config.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium text-gray-700">Email Preview Text</label>
+                <input className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500" value={previewText} onChange={(e) => setPreviewText(e.target.value)} placeholder="Text that appears in email preview..." />
+              </div>
+            </div>
+          </Card>
+        </div>
+        <div className="lg:col-span-1">
+          <Card className="bg-gradient-to-br from-purple-50 to-pink-50 border-purple-200 h-full" bodyClassName="py-2">
+            <div className="space-y-2 text-sm text-gray-700">
+              <div className="font-semibold">Length guidance</div>
+              <p>Longer content uses more tokens. Choose the shortest length that fits your goal.</p>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Row 4: Advanced Options */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch">
+        <div className="lg:col-span-3">
+          <Card className="border-2 border-gray-100 h-full" bodyClassName="py-2">
+            <div className="space-y-2">
+              <button onClick={() => setShowAdvanced(!showAdvanced)} className="flex items-center justify-between w-full text-left">
+                <div className="flex items-center gap-3"><Settings className="w-5 h-5 text-gray-600" /><h3 className="text-lg font-semibold text-gray-900">Advanced Options</h3></div>
+                <ChevronDown className={`w-5 h-5 text-gray-600 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
+              </button>
+              {showAdvanced && (
+                <div className="space-y-3 pt-3 border-t border-gray-200">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="space-y-1"><label className="text-sm font-medium text-gray-700">Sources (URLs or quotes)</label><textarea className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y min-h-[60px]" value={sources} onChange={(e) => setSources(e.target.value)} placeholder="Add any sources, URLs, or quotes to reference..." /></div>
+                    <div className="space-y-1"><label className="text-sm font-medium text-gray-700">Brand Voice</label><textarea className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y min-h-[60px]" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Describe your brand's voice and personality..." /></div>
+                    <div className="space-y-1"><label className="text-sm font-medium text-gray-700">Avoid These</label><textarea className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y min-h-[60px]" value={avoid} onChange={(e) => setAvoid(e.target.value)} placeholder="Phrases, claims, or topics to avoid..." /></div>
+                    <div className="space-y-1"><label className="text-sm font-medium text-gray-700">Additional Notes</label><textarea className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y min-h-[60px]" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Any other specific instructions..." /></div>
+                    <div className="space-y-1"><label className="text-sm font-medium text-gray-700">Author Name</label><input className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="Your name or author name..." /></div>
+                    <div className="space-y-1"><label className="text-sm font-medium text-gray-700">Promotional URL</label><input className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" value={promotionalLink} onChange={(e) => setPromotionalLink(e.target.value)} placeholder="https://your-website.com" /></div>
+                  </div>
+                  <div className="space-y-1"><label className="text-sm font-medium text-gray-700">SEO Tags</label><input className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="productivity, remote work, team management (comma separated)" /></div>
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
+        <div className="lg:col-span-1">
+          <Card className="h-full" bodyClassName="py-2">
+            <div className="space-y-2 text-sm text-gray-700">
+              <div className="font-semibold">Advanced tips</div>
+              <p>Provide examples, constraints, and desired structure for best results.</p>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Actions & Results */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <button onClick={generateContent} disabled={isGenerating || !topic || !audience || !goal} className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all duration-200 ${(topic && audience && goal) && !isGenerating ? "bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl" : "bg-gray-300 text-gray-500 cursor-not-allowed"}`}>
+          {isGenerating ? (<><Loader2 className="w-4 h-4 animate-spin" />Creating Content...</>) : (<><Sparkles className="w-4 h-4" />Generate Content</>)}
+        </button>
+      </div>
+
+      {/* Content Display */}
+      {generatedContent && (
+        <ContentDisplay 
+          content={generatedContent}
+          onEdit={handleEditContent}
+          onSave={handleSaveContent}
+          currentDraftId={currentDraftId}
+          isSaving={isSaving}
+          onOpenEditor={openEditor}
+        />
+      )}
+
+      {/* FIXED: Larger Modal Editor with Fullscreen Option */}
+      {isEditorOpen && (
+        <div className={`fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 ${isFullscreen ? 'p-0' : 'p-4'}`}>
+          <div className={`bg-white rounded-lg shadow-xl flex flex-col ${
+            isFullscreen 
+              ? 'w-full h-full rounded-none' 
+              : 'w-full max-w-6xl h-[85vh]'
+          }`}>
+            <div className="flex items-center justify-between p-4 border-b bg-gray-50">
+              <h2 className="text-lg font-semibold">{editorTitle}</h2>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setIsFullscreen(!isFullscreen)}
+                  className="text-gray-400 hover:text-gray-600 p-1"
+                  title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                >
+                  {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+                </button>
+                <button
+                  onClick={() => setIsEditorOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 p-1"
+                  title="Close editor"
+                >
+                  <span className="sr-only">Close</span>
+                  <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 p-6 overflow-hidden">
+              <textarea
+                value={editorContent}
+                onChange={(e) => setEditorContent(e.target.value)}
+                className="w-full h-full resize-none border border-gray-300 rounded-lg p-4 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-base leading-relaxed"
+                placeholder="Edit your content here..."
+                style={{ 
+                  fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace',
+                  fontSize: '14px',
+                  lineHeight: '1.6'
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between p-4 border-t bg-gray-50">
+              <div className="text-sm text-gray-500">
+                {editorContent.length} characters • {editorContent.split('\n').length} lines
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setIsEditorOpen(false)}
+                  className="px-4 py-2 text-gray-600 hover:text-gray-800 border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => saveFromEditor(editorContent)}
+                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Status Messages */}
+      {error && (
+        <Card className="border-red-200 bg-red-50">
+          <div className="flex items-start gap-3"><div className="w-5 h-5 bg-red-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"><span className="text-white text-xs">!</span></div><div><h4 className="font-semibold text-red-800 mb-1">Generation Failed</h4><p className="text-red-700 text-sm">{error}</p></div></div>
+        </Card>
+      )}
+
+      {saveError && (
+        <Card className="border-yellow-200 bg-yellow-50">
+          <div className="flex items-start gap-3"><div className="w-5 h-5 bg-yellow-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"><span className="text-white text-xs">⚠</span></div><div><h4 className="font-semibold text-yellow-800 mb-1">Save Warning</h4><p className="text-yellow-700 text-sm">{saveError}</p></div></div>
+        </Card>
+      )}
+    </div>
+  );
+}
+

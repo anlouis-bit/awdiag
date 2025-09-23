@@ -1,0 +1,163 @@
+// pages/api/tokens/balance.ts
+import { NextApiRequest, NextApiResponse } from 'next';
+import { createClient } from '@supabase/supabase-js';
+
+// Move Supabase client creation inside functions to avoid build-time initialization
+function getSupabaseClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error('Missing Supabase environment variables')
+  }
+  
+  return createClient(supabaseUrl, supabaseKey)
+}
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== 'GET') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  try {
+    // Get user ID from request (you'll need to implement your auth logic)
+    const userId = req.headers.authorization?.replace('Bearer ', '') || 'demo-user';
+    
+    // For now, return demo data since Supabase structure isn't ready
+    // When ready, replace with actual database query:
+    /*
+    const { data, error } = await supabase
+      .from('user_tokens')
+      .select('balance, tier, plan_name')
+      .eq('user_id', userId)
+      .single();
+
+    if (error) {
+      throw error;
+    }
+    */
+
+    // Demo response - replace with actual data when Supabase is ready
+    const demoResponse = {
+      balance: 2847,
+      tier: {
+        name: 'Grow',
+        discount: 20,
+        color: 'blue'
+      },
+      usage: {
+        thisMonth: 1653,
+        lastMonth: 2100,
+        average: 1876
+      },
+      history: [
+        { date: '2025-01-15', tokens: 5000, type: 'purchase', amount: 7.99 },
+        { date: '2025-01-10', tokens: -1200, type: 'usage', content: 'Blog post: "AI Marketing Trends"' },
+        { date: '2025-01-08', tokens: -800, type: 'usage', content: 'Newsletter: "Weekly Updates"' }
+      ]
+    };
+
+    res.status(200).json(demoResponse);
+
+  } catch (error) {
+    console.error('Token balance error:', error);
+    res.status(500).json({ 
+      error: 'Failed to fetch token balance',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+}
+
+// Future Supabase integration helper functions
+export async function getUserTokenBalance(userId: string) {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase
+    .from('user_tokens')
+    .select(`
+      balance,
+      tier,
+      plan_name,
+      created_at,
+      updated_at
+    `)
+    .eq('user_id', userId)
+    .single();
+
+  if (error) {
+    throw new Error(`Failed to get token balance: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function getUserTokenHistory(userId: string, limit = 10) {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase
+    .from('token_transactions')
+    .select(`
+      id,
+      tokens,
+      type,
+      description,
+      amount,
+      created_at
+    `)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(`Failed to get token history: ${error.message}`);
+  }
+
+  return data;
+}
+
+export async function updateTokenBalance(userId: string, tokens: number, type: 'purchase' | 'usage', description?: string) {
+  const supabase = getSupabaseClient()
+  
+  // Start a transaction
+  const { data: currentBalance } = await supabase
+    .from('user_tokens')
+    .select('balance')
+    .eq('user_id', userId)
+    .single();
+
+  if (!currentBalance) {
+    throw new Error('User token record not found');
+  }
+
+  const newBalance = currentBalance.balance + tokens;
+
+  // Update balance
+  const { error: updateError } = await supabase
+    .from('user_tokens')
+    .update({ 
+      balance: newBalance,
+      updated_at: new Date().toISOString()
+    })
+    .eq('user_id', userId);
+
+  if (updateError) {
+    throw new Error(`Failed to update balance: ${updateError.message}`);
+  }
+
+  // Record transaction
+  const { error: transactionError } = await supabase
+    .from('token_transactions')
+    .insert({
+      user_id: userId,
+      tokens,
+      type,
+      description,
+      balance_after: newBalance,
+      created_at: new Date().toISOString()
+    });
+
+  if (transactionError) {
+    throw new Error(`Failed to record transaction: ${transactionError.message}`);
+  }
+
+  return { newBalance, tokens, type };
+}
+
